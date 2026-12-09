@@ -1,0 +1,63 @@
+name: build-ios
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: |
+          xcodegen generate
+          xcodebuild -list -project DfmCaster.xcodeproj
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project DfmCaster.xcodeproj \
+            -scheme DfmCaster \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/DfmCaster.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Verify extension embedded
+        run: |
+          APP="build/DfmCaster.xcarchive/Products/Applications/DfmCaster.app"
+          echo "===== App bundle ====="
+          ls -la "$APP"
+          echo "===== PlugIns (must contain BroadcastExt.appex) ====="
+          ls -la "$APP/PlugIns" || (echo "ERROR: no PlugIns folder" && exit 1)
+          echo "===== Extension Info.plist NSExtension ====="
+          /usr/libexec/PlistBuddy -c "Print :NSExtension" \
+            "$APP/PlugIns/BroadcastExt.appex/Info.plist" || \
+            (echo "ERROR: extension Info.plist missing NSExtension" && exit 1)
+
+      - name: Package IPA
+        run: |
+          APP="build/DfmCaster.xcarchive/Products/Applications/DfmCaster.app"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r DfmCaster-unsigned.ipa Payload
+          echo "===== IPA content ====="
+          unzip -l DfmCaster-unsigned.ipa | head -40
+          ls -lh DfmCaster-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DfmCaster-unsigned
+          path: DfmCaster-unsigned.ipa
+          retention-days: 7
