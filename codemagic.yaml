@@ -79,10 +79,3 @@ workflows:
     artifacts:
       - DfmCaster-unsigned.ipa
       - build/DfmCaster.xcarchive/Products/Applications/DfmCaster.app
-
-    publishing:
-      email:
-        recipients: []
-        notify:
-          success: false
-          failure: false
