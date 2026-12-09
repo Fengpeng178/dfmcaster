@@ -1,0 +1,88 @@
+# ============================================================
+#  Codemagic 云端编译配置（不需要 Mac，也不需要 GitHub Actions）
+#
+#  用法：
+#    1. 把本文件放到仓库根目录，文件名必须是 codemagic.yaml
+#    2. 打开 codemagic.io，用 GitHub 账号登录
+#    3. Add application → 选 Fengpeng178/dfmcaster → 选本配置 → Start new build
+#    4. 跑完在 Artifacts 里下载 DfmCaster-unsigned.ipa
+#
+#  产物是未签名的 ipa，用 Sideloadly 在本机签名安装
+# ============================================================
+workflows:
+  ios-unsigned:
+    name: iOS unsigned build
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "DfmCaster.xcodeproj"
+        XCODE_SCHEME: "DfmCaster"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          set -e
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        script: |
+          set -e
+          xcodegen generate
+          xcodebuild -list -project "$XCODE_PROJECT"
+
+      - name: Build unsigned archive
+        script: |
+          set -e
+          xcodebuild -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/DfmCaster.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Verify extension embedded
+        script: |
+          APP="build/DfmCaster.xcarchive/Products/Applications/DfmCaster.app"
+          echo "===== app ====="
+          ls -la "$APP"
+          echo "===== PlugIns ====="
+          ls -la "$APP/PlugIns"
+          echo "===== extension NSExtension ====="
+          /usr/libexec/PlistBuddy -c "Print :NSExtension" \
+            "$APP/PlugIns/BroadcastExt.appex/Info.plist"
+
+      - name: Package IPA
+        script: |
+          set -e
+          APP="build/DfmCaster.xcarchive/Products/Applications/DfmCaster.app"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r DfmCaster-unsigned.ipa Payload
+          unzip -l DfmCaster-unsigned.ipa | head -40
+          ls -lh DfmCaster-unsigned.ipa
+
+    artifacts:
+      - DfmCaster-unsigned.ipa
+      - build/DfmCaster.xcarchive/Products/Applications/DfmCaster.app
+
+    publishing:
+      email:
+        recipients: []
+        notify:
+          success: false
+          failure: false
