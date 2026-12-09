@@ -1,0 +1,69 @@
+# ============================================================
+#  XcodeGen 工程定义
+#
+#  重要：不要给 target 写 info: 段。XcodeGen 的 info: 会「重新生成」
+#  Info.plist 并覆盖手写文件，导致广播扩展的 NSExtension 配置丢失，
+#  编译能过但装到手机上系统里找不到这个扩展。
+#  这里只用 INFOPLIST_FILE 指向手写好的 plist。
+# ============================================================
+name: DfmCaster
+options:
+  bundleIdPrefix: com.local
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    ONLY_ACTIVE_ARCH: NO
+    ARCHS: arm64
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    GENERATE_INFOPLIST_FILE: NO
+
+targets:
+  # ---------------- 主 App ----------------
+  DfmCaster:
+    type: application
+    platform: iOS
+    sources:
+      - path: DfmCaster
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.dfmcaster
+        PRODUCT_NAME: DfmCaster
+        INFOPLIST_FILE: DfmCaster/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: BroadcastExt
+        embed: true
+
+  # ---------------- 广播扩展 ----------------
+  BroadcastExt:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BroadcastExt
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.dfmcaster.BroadcastExt
+        PRODUCT_NAME: BroadcastExt
+        INFOPLIST_FILE: BroadcastExt/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+
+schemes:
+  DfmCaster:
+    build:
+      targets:
+        DfmCaster: all
+        BroadcastExt: all
+    archive:
+      config: Release
